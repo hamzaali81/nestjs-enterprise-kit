@@ -1,0 +1,134 @@
+graph TB
+    subgraph "Client Layer"
+        WEB[Web App]
+        MOB[Mobile App]
+        API_C[API Clients]
+    end
+
+    subgraph "API Gateway"
+        LB[Load Balancer / Nginx]
+        RL[Rate Limiter]
+        AUTH_MW[Auth Middleware]
+    end
+
+    subgraph "Application Layer"
+        subgraph "NestJS Application"
+            MAIN[main.ts Bootstrap]
+
+            subgraph "Shared"
+                GUARDS[Guards: JWT, RBAC, ABAC, API Key]
+                INTERCEPTORS[Interceptors: Transform, Logging, Timeout]
+                FILTERS[Filters: Global Exception]
+                PIPES[Pipes: Validation]
+                MW[Middleware: Correlation ID]
+            end
+
+            subgraph "Domain: Auth"
+                AUTH_CTRL[Auth Controller]
+                AUTH_SVC[Auth Service]
+                JWT_STRAT[JWT Strategy]
+                REFRESH[Refresh Token Rotation]
+            end
+
+            subgraph "Domain: User"
+                USER_CTRL[User Controller]
+                USER_SVC[User Service]
+                AUDIT_SVC[Audit Service]
+            end
+
+            subgraph "Domain: Payment"
+                PAY_CTRL[Payment Controller]
+                PAY_SVC[Payment Service]
+                PAY_FACTORY[Provider Factory]
+                STRIPE[Stripe Adapter]
+                PAYPAL[PayPal Adapter]
+                LOCAL_PAY[Local Pay Adapters]
+                WALLET[Wallet Service]
+                LEDGER[Ledger Service]
+            end
+
+            subgraph "Domain: File"
+                FILE_CTRL[File Controller]
+                FILE_SVC[File Service]
+                S3[S3 Adapter]
+                GCS[GCS Adapter]
+                LOCAL_FS[Local Storage]
+            end
+
+            subgraph "Domain: Communication"
+                COMM_SVC[Communication Service]
+                SMTP[SMTP Adapter]
+                SENDGRID[SendGrid Adapter]
+                TWILIO[Twilio Adapter]
+            end
+
+            subgraph "Infrastructure"
+                DB_MOD[Database Module]
+                REDIS_MOD[Redis Module]
+                CACHE_MOD[Cache Module]
+                QUEUE_MOD[Queue Module - BullMQ]
+                LOG_MOD[Logging Module - Pino]
+                WS_MOD[WebSocket Gateway]
+                MCP_MOD[MCP Client]
+            end
+        end
+    end
+
+    subgraph "Data Layer"
+        PG[(PostgreSQL)]
+        MONGO[(MongoDB)]
+        REDIS[(Redis)]
+    end
+
+    subgraph "Observability"
+        OTEL[OpenTelemetry]
+        PROM[Prometheus]
+        GRAF[Grafana]
+        LOKI[Loki]
+        TEMPO[Tempo / Jaeger]
+        SENTRY[Sentry]
+    end
+
+    subgraph "External Services"
+        STRIPE_EXT[Stripe API]
+        PAYPAL_EXT[PayPal API]
+        AWS_EXT[AWS S3]
+        SENDGRID_EXT[SendGrid]
+        TWILIO_EXT[Twilio]
+    end
+
+    WEB --> LB
+    MOB --> LB
+    API_C --> LB
+    LB --> RL --> AUTH_MW --> MAIN
+
+    MAIN --> GUARDS
+    MAIN --> INTERCEPTORS
+    MAIN --> FILTERS
+
+    AUTH_CTRL --> AUTH_SVC
+    USER_CTRL --> USER_SVC
+    PAY_CTRL --> PAY_SVC
+    FILE_CTRL --> FILE_SVC
+
+    PAY_SVC --> PAY_FACTORY
+    PAY_FACTORY --> STRIPE
+    PAY_FACTORY --> PAYPAL
+    PAY_FACTORY --> LOCAL_PAY
+
+    STRIPE --> STRIPE_EXT
+    PAYPAL --> PAYPAL_EXT
+    S3 --> AWS_EXT
+    SENDGRID --> SENDGRID_EXT
+    TWILIO --> TWILIO_EXT
+
+    DB_MOD --> PG
+    DB_MOD --> MONGO
+    REDIS_MOD --> REDIS
+    CACHE_MOD --> REDIS
+    QUEUE_MOD --> REDIS
+
+    LOG_MOD --> LOKI
+    OTEL --> TEMPO
+    PROM --> GRAF
+    LOKI --> GRAF

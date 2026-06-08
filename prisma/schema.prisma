@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  password            String
+  firstName           String    @map("first_name")
+  lastName            String    @map("last_name")
+  avatarUrl           String?   @map("avatar_url")
+  phone               String?
+  status              String    @default("pending_verification")
+  roles               String[]  @default(["user"])
+  permissions         String[]  @default([])
+  emailVerified       Boolean   @default(false) @map("email_verified")
+  emailVerifiedAt     DateTime? @map("email_verified_at")
+  lastLoginAt         DateTime? @map("last_login_at")
+  lastLoginIp         String?   @map("last_login_ip")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until")
+  metadata            Json?
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
+
+  refreshTokens RefreshToken[]
+  sessions      Session[]
+  transactions  Transaction[]
+  files         File[]
+  notifications Notification[]
+
+  @@index([email])
+  @@index([status])
+  @@map("users")
+}
+
+model RefreshToken {
+  id                String    @id @default(uuid())
+  userId            String    @map("user_id")
+  token             String    @unique
+  deviceFingerprint String?   @map("device_fingerprint")
+  ipAddress         String?   @map("ip_address")
+  userAgent         String?   @map("user_agent")
+  expiresAt         DateTime  @map("expires_at")
+  isRevoked         Boolean   @default(false) @map("is_revoked")
+  revokedAt         DateTime? @map("revoked_at")
+  replacedByToken   String?   @map("replaced_by_token")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([token])
+  @@map("refresh_tokens")
+}
+
+model Session {
+  id                String    @id @default(uuid())
+  userId            String    @map("user_id")
+  ipAddress         String?   @map("ip_address")
+  userAgent         String?   @map("user_agent")
+  deviceFingerprint String?   @map("device_fingerprint")
+  location          String?
+  isActive          Boolean   @default(true) @map("is_active")
+  expiresAt         DateTime  @map("expires_at")
+  lastActivityAt    DateTime? @map("last_activity_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Transaction {
+  id                    String   @id @default(uuid())
+  userId                String   @map("user_id")
+  provider              String
+  providerTransactionId String?  @map("provider_transaction_id")
+  status                String   @default("pending")
+  amount                Decimal  @db.Decimal(12, 2)
+  currency              String   @default("USD") @db.VarChar(3)
+  description           String?
+  idempotencyKey        String   @unique @map("idempotency_key")
+  metadata              Json?
+  failureReason         String?  @map("failure_reason")
+  refundedAmount        Decimal? @map("refunded_amount") @db.Decimal(12, 2)
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([providerTransactionId])
+  @@index([status])
+  @@index([idempotencyKey])
+  @@map("transactions")
+}
+
+model File {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  originalName  String   @map("original_name")
+  key           String
+  mimeType      String   @map("mime_type")
+  size          BigInt
+  storageDriver String   @map("storage_driver")
+  url           String?
+  metadata      Json?
+  isPublic      Boolean  @default(false) @map("is_public")
+  thumbnailKey  String?  @map("thumbnail_key")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("files")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  type      String
+  title     String
+  content   String
+  data      Json?
+  isRead    Boolean  @default(false) @map("is_read")
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  userId        String?  @map("user_id")
+  action        String
+  resource      String
+  resourceId    String?  @map("resource_id")
+  oldValues     Json?    @map("old_values")
+  newValues     Json?    @map("new_values")
+  ipAddress     String?  @map("ip_address")
+  userAgent     String?  @map("user_agent")
+  correlationId String?  @map("correlation_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Wallet {
+  id        String   @id @default(uuid())
+  userId    String   @unique @map("user_id")
+  balance   Decimal  @default(0) @db.Decimal(12, 2)
+  currency  String   @default("USD") @db.VarChar(3)
+  isActive  Boolean  @default(true) @map("is_active")
+  version   Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("wallets")
+}
+
+model LedgerEntry {
+  id            String   @id @default(uuid())
+  walletId      String   @map("wallet_id")
+  transactionId String   @map("transaction_id")
+  type          String
+  amount        Decimal  @db.Decimal(12, 2)
+  balanceAfter  Decimal  @map("balance_after") @db.Decimal(12, 2)
+  description   String?
+  metadata      Json?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([walletId])
+  @@index([transactionId])
+  @@index([createdAt])
+  @@map("ledger_entries")
+}

@@ -1,0 +1,68 @@
+graph TB
+    subgraph "Kubernetes Cluster"
+        subgraph "Ingress"
+            ING[NGINX Ingress Controller]
+            CERT[cert-manager / Let's Encrypt]
+        end
+
+        subgraph "Application Pods"
+            POD1[NestJS Pod 1]
+            POD2[NestJS Pod 2]
+            POD3[NestJS Pod 3]
+            HPA[Horizontal Pod Autoscaler]
+        end
+
+        subgraph "Data Tier"
+            PG_PRIMARY[(PostgreSQL Primary)]
+            PG_REPLICA[(PostgreSQL Replica)]
+            REDIS_PRIMARY[(Redis Primary)]
+            REDIS_REPLICA[(Redis Replica)]
+        end
+
+        subgraph "Queue Workers"
+            WORKER1[BullMQ Worker 1]
+            WORKER2[BullMQ Worker 2]
+        end
+
+        subgraph "Observability Stack"
+            PROM[Prometheus]
+            GRAF[Grafana]
+            LOKI[Loki]
+            TEMPO[Tempo]
+            ALERT[Alertmanager]
+        end
+
+        subgraph "Configuration"
+            CM[ConfigMaps]
+            SEC[Secrets]
+            SA[Service Accounts]
+        end
+    end
+
+    subgraph "External"
+        DNS[DNS / CloudFlare]
+        CDN[CDN / CloudFront]
+        S3[AWS S3]
+        SENTRY[Sentry]
+    end
+
+    DNS --> ING
+    ING --> POD1
+    ING --> POD2
+    ING --> POD3
+    HPA --> POD1
+    HPA --> POD2
+    HPA --> POD3
+
+    POD1 --> PG_PRIMARY
+    POD1 --> REDIS_PRIMARY
+    POD1 --> PROM
+    PG_PRIMARY --> PG_REPLICA
+    REDIS_PRIMARY --> REDIS_REPLICA
+
+    WORKER1 --> REDIS_PRIMARY
+    WORKER2 --> REDIS_PRIMARY
+
+    POD1 --> S3
+    POD1 --> SENTRY
+    CDN --> S3
