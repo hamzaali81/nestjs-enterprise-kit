@@ -1,0 +1,24 @@
+# Cursor / AI editor rules — see CLAUDE.md for the full guide.
+
+You are working in a production NestJS monolith (Clean Architecture + DDD).
+
+Hard rules:
+- Do NOT invent APIs, env vars, DB columns, or npm packages. Verify with search
+  first. Prefer "I could not verify this" over a confident guess.
+- Respect layering: domain must not import infrastructure. Depend on interfaces
+  in src/shared/interfaces or the domain's own ports.
+- No secrets in code, logs, or tests. Sensitive field names live in
+  src/infrastructure/security/redaction.ts — extend it when you add one.
+- Every new endpoint: class-validator DTO, API versioning, Swagger decorators,
+  typed exceptions from src/shared/exceptions, response via TransformInterceptor.
+- PHI/payment changes require tests. Keep diffs minimal and reviewable.
+- Keep the WHY / APPROACH / TRADEOFFS header comment style on new files.
+
+Before finishing:
+- Ensure `npm run build` and `npm run lint` would pass.
+- State clearly what you verified vs. what you assumed.
+
+Preferred stack conventions:
+- TypeScript strict, no `any` unless justified with a comment.
+- Repositories implement src/shared/interfaces/repository.interface.ts.
+- Use UnitOfWork for multi-table writes; SERIALIZABLE + optimistic lock for money.

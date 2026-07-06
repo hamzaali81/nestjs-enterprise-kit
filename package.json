@@ -36,6 +36,9 @@
     "docker:prod": "docker-compose -f docker/docker-compose.prod.yml up --build -d",
     "seed": "ts-node -r tsconfig-paths/register src/database/seeds/run-seed.ts",
     "docs:generate": "npx @compodoc/compodoc -p tsconfig.json -s",
+    "mcp:server": "ts-node -r tsconfig-paths/register src/infrastructure/mcp/server/mcp-server.ts",
+    "mcp:server:prod": "node dist/infrastructure/mcp/server/mcp-server.js",
+    "ralph": "bash scripts/ralph/ralph.sh",
     "prepare": "husky install"
   },
   "dependencies": {
@@ -47,6 +50,9 @@
     "@nestjs/passport": "^10.0.3",
     "@nestjs/swagger": "^7.3.0",
     "@nestjs/typeorm": "^10.0.2",
+    "@nestjs/mongoose": "^10.0.6",
+    "@modelcontextprotocol/sdk": "^1.4.0",
+    "zod": "^3.23.8",
     "@nestjs/graphql": "^12.1.0",
     "@nestjs/apollo": "^12.1.0",
     "@nestjs/websockets": "^10.4.0",

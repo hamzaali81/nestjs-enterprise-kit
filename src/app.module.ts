@@ -28,6 +28,7 @@ import { LoggingModule } from './infrastructure/logging/logging.module';
 import { ObservabilityModule } from './infrastructure/observability/observability.module';
 import { SentryModule } from './infrastructure/sentry/sentry.module';
 import { WebSocketModule } from './infrastructure/websocket/websocket.module';
+import { SecurityModule } from './infrastructure/security/security.module';
 
 // Domain
 import { UserModule } from './domain/user/user.module';
@@ -79,11 +80,14 @@ import { observabilityConfig } from './config/observability.config';
     EventEmitterModule.forRoot(),
     CqrsModule.forRoot(),
     ScheduleModule.forRoot(),
+    // Tiered rate limiting. Reference a named limiter per-route with
+    // @Throttle({ auth: { limit, ttl } }); routes with no override inherit
+    // the default 'global' bucket. See docs for the CustomThrottlerGuard
+    // that keys by IP + user id.
     ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 100,
-      },
+      { name: 'global', ttl: 60000, limit: 100 }, // 100 req/min baseline
+      { name: 'auth', ttl: 60000, limit: 10 }, // brute-force protection on login/register
+      { name: 'heavy', ttl: 60000, limit: 20 }, // expensive endpoints (reports, exports)
     ]),
 
     // ---------------------------------------------------------------------------
@@ -97,6 +101,7 @@ import { observabilityConfig } from './config/observability.config';
     ObservabilityModule,
     SentryModule,
     WebSocketModule,
+    SecurityModule,
 
     // ---------------------------------------------------------------------------
     // Domain Modules (Bounded Contexts)

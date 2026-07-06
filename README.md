@@ -136,25 +136,50 @@ graph TB
     end
 
     subgraph "API Gateway"
-        GW[Helmet / CORS / Rate Limit]
-        GW --> AUTH[JWT Auth Guard]
+        GW[Helmet / CORS / Tiered Rate Limit]
+        GW --> AUTH[JWT Auth + RBAC/ABAC]
         AUTH --> VER[API Versioning /v1]
     end
 
-    subgraph "Domain Layer"
-        VER --> A[Auth Module]
-        VER --> U[User Module]
-        VER --> P[Payment Module]
-        VER --> F[File Module]
-        VER --> C[Communication]
-        VER --> N[Notification]
+    subgraph "Request Pipeline"
+        VER --> PIPE[Validation Pipe]
+        PIPE --> AUD[Audit Interceptor]
+        AUD --> XFORM[Transform Interceptor]
+    end
+
+    subgraph "Domain Layer (DDD bounded contexts)"
+        XFORM --> A[Auth Module]
+        XFORM --> U[User Module]
+        XFORM --> P[Payment Module]
+        XFORM --> F[File Module]
+        XFORM --> C[Communication]
+        XFORM --> N[Notification]
+    end
+
+    subgraph "Persistence (IRepository port)"
+        TORM[TypeORM Repo]
+        PRIS[Prisma Repo]
+        MONG[Mongoose Repo]
+        UOW[UnitOfWork / Tx]
+    end
+
+    subgraph "Security"
+        ENC[AES-256-GCM Field Encryption]
+        RED[Log Redaction]
+        AUDLOG[(audit_logs append-only)]
     end
 
     subgraph Infrastructure
-        DB[(PostgreSQL)]
+        DB[(PostgreSQL / MySQL)]
+        MDB[(MongoDB)]
         REDIS[(Redis)]
         S3[Object Storage]
         Q[BullMQ Queues]
+    end
+
+    subgraph "AI / Agents"
+        MCP[MCP Server - typed tools]
+        RALPH[Ralph Loop Engine]
     end
 
     subgraph Observability
@@ -164,10 +189,17 @@ graph TB
         SENTRY[Sentry]
     end
 
-    A & U & P --> DB
+    A & U & P --> TORM & PRIS
+    N --> MONG
+    A & U & P --> UOW
+    TORM & PRIS --> DB
+    MONG --> MDB
     A & U & P --> REDIS
     F --> S3
     C --> Q
+    U & P --> ENC
+    AUD --> AUDLOG
+    MCP -. safe read-only .-> U
 ```
 
 ---
@@ -235,7 +267,30 @@ graph TB
 | MariaDB | TypeORM | :white_check_mark: |
 | MSSQL | TypeORM | :white_check_mark: |
 
-**Features:** Abstract repository pattern, connection pooling, read replicas, migration system, query optimization, and slow query monitoring.
+**Features:** Abstract repository pattern (one `IRepository<T>` contract across TypeORM, Prisma, and Mongoose), connection pooling, read replicas with read/write splitting, `UnitOfWork` transactions with serialization-conflict retries, keyset (cursor) pagination, migration system, query optimization, and slow-query monitoring. Full guide: **[docs/database.md](docs/database.md)**.
+
+### Security & Compliance
+
+| Control | Implementation | Status |
+|:--------|:---------------|:------:|
+| Field-level encryption (PHI) | AES-256-GCM `EncryptionService` + `encryptedColumn()` transformer | :white_check_mark: |
+| Searchable encryption | HMAC-SHA256 blind indexes | :white_check_mark: |
+| Secret/PHI log redaction | Pino redact + `redact()` util | :white_check_mark: |
+| HIPAA audit trail | `@Audit()` + `AuditInterceptor` → append-only `audit_logs` | :white_check_mark: |
+| Tiered rate limiting | `global` / `auth` / `heavy` throttlers, keyed by IP + user | :white_check_mark: |
+| Account lockout, JWT rotation, RBAC/ABAC | guards + auth domain | :white_check_mark: |
+
+See **[SECURITY.md](SECURITY.md)** and the HIPAA control mapping in **[docs/compliance/HIPAA.md](docs/compliance/HIPAA.md)**.
+
+### AI Agents, MCP & Loop Engineering
+
+| Piece | What it is | Status |
+|:------|:-----------|:------:|
+| Agent rule files | `CLAUDE.md`, `AGENTS.md`, `.cursorrules` steer AI tools & reduce hallucination | :white_check_mark: |
+| MCP server | Typed, least-privilege tools over Model Context Protocol (`npm run mcp:server`) | :white_check_mark: |
+| Ralph | Autonomous "loop engineering" driver: one verified diff per iteration | :white_check_mark: |
+
+See **[docs/ai-agents.md](docs/ai-agents.md)**.
 
 ### Observability
 

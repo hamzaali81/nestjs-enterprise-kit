@@ -25,6 +25,7 @@
  */
 import { Injectable, LoggerService, Scope } from '@nestjs/common';
 import pino from 'pino';
+import { PINO_REDACT_PATHS } from '../security/redaction';
 
 @Injectable({ scope: Scope.TRANSIENT })
 export class AppLoggerService implements LoggerService {
@@ -45,6 +46,8 @@ export class AppLoggerService implements LoggerService {
       },
       timestamp: pino.stdTimeFunctions.isoTime,
       base: { service: process.env.APP_NAME || 'nestjs-enterprise' },
+      // Never let credentials or PHI reach the log sink in plaintext.
+      redact: { paths: PINO_REDACT_PATHS, censor: '[REDACTED]' },
     });
   }
 
